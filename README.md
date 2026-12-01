@@ -593,3 +593,13 @@ art I missed. Everyone who contributes gets credited in the next version.
 [PolyForm Noncommercial 1.0.0](LICENSE-CODE.md) (source-available, not open source); the methods in section 9 are
 dedicated to the public as a defensive publication. Not legal advice. Not affiliated with UltiMaker, Prusa Research,
 Bambu Lab or anyone else named in the paper.
+
+## Research paper
+
+**[Reading Between the Layers: getting a smooth, editable CAD solid back out of 3D-printer G-code. A hobbyist's field guide and a defensive publication](paper/paper.md)** (version 1.0, first published 1 December 2026) · [PDF](paper/reading-between-the-layers-v1.0.pdf)
+
+>-
+
+The paper's text and figures: [CC BY-SA 4.0](paper/LICENSE.md)
+
+**How to cite:** Armstrong, M. (2026). *Reading Between the Layers: getting a smooth, editable CAD solid back out of 3D-printer G-code. A hobbyist's field guide and a defensive publication.* Version 1.0, 1 December 2026. https://the-dorkknight.github.io/reading-between-the-layers/
