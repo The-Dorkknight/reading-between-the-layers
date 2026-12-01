@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use or build on this work, please cite it as below."
+type: report
+title: "Reading Between the Layers: getting a smooth, editable CAD solid back out of 3D-printer G-code. A hobbyist's field guide and a defensive publication"
+version: "1.0"
+date-released: 2026-12-01
+authors:
+  - family-names: Armstrong
+    given-names: Matthew
+    alias: The-Dorkknight
+repository-code: "https://github.com/The-Dorkknight/reading-between-the-layers"
+url: "https://the-dorkknight.github.io/reading-between-the-layers/"
+license: CC-BY-SA-4.0
+keywords: [3D printing, G-code, reverse engineering, STEP, CAD, slicing, staircase effect, engraving, defensive publication]
+abstract: >-
+  A sliced 3D-printer file still holds the designed shape of every layer: the outer wall is the surface moved in by half
+  a line width. This paper describes Unslice, which rebuilds a CAD solid (STEP) from those outlines, and step
+  recognition: treating each layer as a sample of the designed surface at mid-layer height, fitting a smooth surface
+  through the samples, splitting runs where a real step breaks the fit, finding engraving as what the print lacks more
+  than 0.3 mm below the fitted surface, and cutting it back in on tangent-plane bands. Measured on one real Cura print
+  and made-up test files. Section 9 is a defensive disclosure dedicating the methods to the public.

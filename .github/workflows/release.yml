@@ -1,0 +1,23 @@
+name: Release the paper
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create or update the release with the committed PDF
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PDF=paper/reading-between-the-layers-v1.0.pdf
+          sha256sum "$PDF" > SHA256SUMS.txt
+          TAG="${GITHUB_REF_NAME}"
+          [ "${GITHUB_REF_TYPE}" = "tag" ] || TAG="v1.0"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Reading Between the Layers $TAG" \
+            --notes "The paper as one PDF. Step recognition measured on one real Cura print; everything else on made-up test files. See CHANGELOG.md." --target "${GITHUB_SHA}"
+          gh release upload "$TAG" "$PDF" SHA256SUMS.txt --clobber
