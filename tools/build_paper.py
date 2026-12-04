@@ -2,15 +2,15 @@
 # Required Notice: Copyright Matthew Armstrong (https://github.com/The-Dorkknight)
 # Licensed under the PolyForm Noncommercial License 1.0.0. No warranty.
 """Build the paper: paper/paper.md -> index.html (the web page, using paper/figures) and
-paper/reading-between-the-layers-v1.0.pdf. Needs pandoc and Node with Playwright's Chromium.
+paper/reading-between-the-layers-v1.1.pdf. Needs pandoc and Node with Playwright's Chromium.
     python3 tools/build_paper.py"""
 import os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAPER = os.path.join(ROOT, "paper")
 DOCS = ROOT                          # the web page is index.html at the top (GitHub Pages: main, root)
-PDF = os.path.join(PAPER, "reading-between-the-layers-v1.0.pdf")
-BADGES = ["Defensive publication", "CC BY-SA 4.0", "Unslice 0.1.0 – 0.2.7", "One real print, the rest made-up test files, said so"]
+PDF = os.path.join(PAPER, "reading-between-the-layers-v1.1.pdf")
+BADGES = ["Defensive publication", "CC BY-SA 4.0", "Unslice 0.1.0 – 0.2.8", "One real print, the rest made-up test files, said so"]
 
 
 
@@ -41,7 +41,7 @@ const { chromium } = require('playwright');
   await p.pdf({ path: process.argv[3], format: 'A4', printBackground: true,
     margin: { top: '14mm', bottom: '16mm', left: '13mm', right: '13mm' },
     displayHeaderFooter: true, headerTemplate: '<span></span>',
-    footerTemplate: '<div style="font-size:8px;color:#888;width:100%;text-align:center;font-family:sans-serif">Reading Between the Layers v1.0 · Matthew Armstrong · CC BY-SA 4.0 · page <span class="pageNumber"></span> of <span class="totalPages"></span></div>' });
+    footerTemplate: '<div style="font-size:8px;color:#888;width:100%;text-align:center;font-family:sans-serif">Reading Between the Layers v1.1 · Matthew Armstrong · CC BY-SA 4.0 · page <span class="pageNumber"></span> of <span class="totalPages"></span></div>' });
   await b.close();
 })();
 """

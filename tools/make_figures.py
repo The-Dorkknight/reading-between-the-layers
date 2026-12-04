@@ -215,7 +215,40 @@ def fig_results():
     save(fig, "fig-results.png")
 
 
+def fig_threads():
+    """Thread detection on the generated M8 x 1.25 bolt: the profile turns, steadily."""
+    T = json.load(open(os.path.join(ROOT, "data", "thread_test.json")))
+    fig = plt.figure(figsize=(10.5, 4.3))
+    ax = fig.add_subplot(1, 2, 1, projection="polar")
+    th = np.linspace(-np.pi, np.pi, len(T["profiles"][0]), endpoint=False)
+    for k, (z, r) in enumerate(zip(T["profiles_z"], T["profiles"])):
+        rr = np.array(r)
+        ax.plot(np.append(th, th[0]), np.append(rr, rr[0]), color=[SKY, TEAL, VIOLET, CORAL][k], lw=2,
+                label="Z %.1f mm" % z)
+        k_max = int(np.argmax(rr))
+        ax.plot([th[k_max]], [rr[k_max]], "o", color=[SKY, TEAL, VIOLET, CORAL][k], ms=7)
+    ax.set_rlim(2.9, 4.15)
+    ax.set_rticks([3.23, 4.0])
+    ax.set_yticklabels(["root", "crest"], fontsize=8, color=MUTED)
+    ax.set_xticklabels([])
+    ax.set_title("Four layers of an M8 bolt, seen from above:\nthe crest (dot) turns %.0f\u00b0 each layer" %
+                 T["deg_per_layer"], fontsize=11.5, pad=14)
+    ax.legend(loc="upper left", bbox_to_anchor=(-0.28, 1.05), fontsize=8.5, frameon=False)
+    ax = fig.add_subplot(1, 2, 2)
+    z, a = np.array(T["z"]), np.array(T["angle_deg"])
+    fit = np.polyfit(z, a, 1)
+    ax.plot(z, a, "o", color=INK, ms=3.5, label="turn needed to line each layer up with the first")
+    ax.plot(z, np.polyval(fit, z), color=CORAL, lw=2, label="straight line: %.0f\u00b0 per mm = pitch %.3f mm"
+            % (fit[0], 360 / fit[0]))
+    ax.set_xlabel("height (mm)")
+    ax.set_ylabel("total turn (degrees)")
+    ax.set_title("A steady turn: within %.2f mm at the crest" % T["drift_mm"])
+    ax.legend(loc="upper left", fontsize=8.8, frameon=False)
+    plt.subplots_adjust(wspace=0.35)
+    save(fig, "fig-threads.png")
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for f in (fig_layer, fig_samples, fig_drift, fig_depths, fig_bands, fig_pipeline, fig_results):
+    for f in (fig_layer, fig_samples, fig_drift, fig_depths, fig_bands, fig_pipeline, fig_results, fig_threads):
         f()

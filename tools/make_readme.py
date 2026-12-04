@@ -6,7 +6,7 @@ Generated from paper/paper.md: edit the paper, then run  python3 tools/make_read
 import os, re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PDF = "paper/reading-between-the-layers-v1.0.pdf"
+PDF = "paper/reading-between-the-layers-v1.1.pdf"
 PAGES = "https://the-dorkknight.github.io/reading-between-the-layers/"
 
 
@@ -42,7 +42,7 @@ def main():
 | Path | What |
 |---|---|
 | [`paper/paper.md`](paper/paper.md) | The paper (Markdown) |
-| [`paper/reading-between-the-layers-v1.0.pdf`](paper/reading-between-the-layers-v1.0.pdf) | The paper as a PDF |
+| [`paper/reading-between-the-layers-v1.1.pdf`](paper/reading-between-the-layers-v1.1.pdf) | The paper as a PDF |
 | [`paper/figures/`](paper/figures/) | Every figure: the author's own screenshots, renders of Unslice's STEP output, and drawings from measured data |
 | [`data/overhang_test.json`](data/overhang_test.json) | The measurements behind the drawn figures (from the author's own print file, which isn't included) |
 | [`index.html`](index.html) | The web version, for GitHub Pages (it uses `paper/figures`) |

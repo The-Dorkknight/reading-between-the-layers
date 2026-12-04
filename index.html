@@ -15,8 +15,8 @@
 <h1 class="title">Reading Between the Layers</h1>
 <p class="subtitle">Getting a smooth, editable CAD solid back out of 3D-printer G-code: which steps the printer made, which ones the designer meant, and how to put the engraving back. A hobbyist’s field guide and a defensive publication.</p>
 <p class="author">Matthew Armstrong (The-Dorkknight)</p>
-<p class="date">Version 1.0, 1 December 2026</p>
-<div class="badges"><span>Defensive publication</span><span>CC BY-SA 4.0</span><span>Unslice 0.1.0 – 0.2.7</span><span>One real print, the rest made-up test files, said so</span></div></header>
+<p class="date">Version 1.1, 3 December 2026 (first published 1 December 2026)</p>
+<div class="badges"><span>Defensive publication</span><span>CC BY-SA 4.0</span><span>Unslice 0.1.0 – 0.2.8</span><span>One real print, the rest made-up test files, said so</span></div></header>
 <figure>
 <img src="paper/figures/fig-three-modes-arm.jpg" alt="The same print, three ways. One real Cura G-code file (an overhang test: a curved arm with the numbers 10 to 70 engraved up its face) turned back into a STEP solid by Unslice. keep: every printed layer, exact and stepped. fill: smooth, but the engraving is gone. recognise: smooth, and the engraving is cut back in. This paper is mostly about how the third one works." />
 <figcaption aria-hidden="true"><strong>The same print, three ways.</strong> One real Cura G-code file (an overhang test: a curved arm with the numbers 10 to 70 engraved up its face) turned back into a STEP solid by Unslice. <strong>keep:</strong> every printed layer, exact and stepped. <strong>fill:</strong> smooth, but the engraving is gone. <strong>recognise:</strong> smooth, and the engraving is cut back in. This paper is mostly about how the third one works.</figcaption>
@@ -28,6 +28,7 @@
 <li><strong>What it has lost:</strong> everything between two layers. The printer only knows the shape at one height per layer, so a sloped face comes back as a <strong>staircase</strong> unless you are careful.</li>
 <li><strong>The trick this paper describes:</strong> treat each printed layer as a <strong>sample</strong> of the designed surface (the slicer cut it through the middle of the layer), not as a brick. Follow each corner of the outline up through the layers, fit a smooth curve through the samples, and the stairs disappear. Anything the print lacks <strong>more than 0.3 mm</strong> below that smooth surface is a real feature (engraving, text), and it gets cut back in.</li>
 <li><strong>How well it works:</strong> on one real print (the arm above), the result is one valid solid with smooth faces and all 16 engraved numerals back, within 0.54 mm of every printed layer, in about 2 minutes. On made-up test parts the simpler routes land within 0.01 % of the true volume. <strong>Only one real file has been through the new method.</strong> Section 8 is a test plan.</li>
+<li><strong>Threads (new in 1.1):</strong> a screw thread is a step that moves every layer, so it fools step recognition. It’s found instead by its <strong>steady turn</strong>: each layer of an upright thread is the one below, rotated by the same angle. Unslice reports the axis, the major and minor diameters, the pitch, the hand and the nearest standard size, and marks them inside the STEP, so your CAD program’s thread tool can do the rest. Measured on generated M8 and M10 threads only.</li>
 <li><strong>Why a paper:</strong> it’s a <strong>defensive publication</strong>. Section 9 writes the methods down, with variations, and dedicates them to the public, so that they are prior art and nobody can easily patent them and charge hobbyists for them later.</li>
 </ul>
 <h1 id="why-this-exists">1. Why this exists</h1>
@@ -276,8 +277,36 @@
 <li>Memory is budgeted from what’s free before the heavy work starts, and the grid coarsened if needed.</li>
 <li>Supports, skirts, brims and purge lines are split off as <strong>separate bodies</strong> (their labels say what they are), never fused to the part.</li>
 </ul>
+<h2 id="threads-a-step-that-moves-every-layer">4.11 Threads: a step that moves every layer</h2>
+<p>Two days after version 1.0 went up, Wei Bin asked in the comments on the DEV post how the 0.25 mm rule would tell a designed thread flank from engraving that should be cut back in, since on a threaded part “the profile is a repeating step that moves a little every layer”. The honest answer was: it wouldn’t. Step recognition would either smooth the thread away or split it into pieces too short to fit, and fill mode would quietly fill the grooves, because they’re shallower than its 1.2 mm limit. His follow-up, how much angular drift still counts as a thread, set the tolerances below.</p>
+<p><strong>The signature.</strong> A thread printed standing up, cut at one height, is its profile wrapped once round the axis: a lumpy circle. One layer up, the whole lump has turned by 360° × layer height ÷ lead. Engraving, knurling, a hex or a slot never turn at a steady rate. So instead of asking “is this a step?”, Unslice asks “is this layer the one below, turned?”</p>
+<figure>
+<img src="paper/figures/fig-threads.png" alt="Thread detection on a generated M8 × 1.25 bolt. Left: four layers seen from above, each one’s crest (dot) a steady 58° further round. Right: the total turn needed to line each layer up with the first, against height. It’s a straight line, which gives the pitch: 288° per mm, so 1.250 mm." />
+<figcaption aria-hidden="true"><strong>Thread detection on a generated M8 × 1.25 bolt.</strong> Left: four layers seen from above, each one’s crest (dot) a steady 58° further round. Right: the total turn needed to line each layer up with the first, against height. It’s a straight line, which gives the pitch: 288° per mm, so 1.250 mm.</figcaption>
+</figure>
+<ol type="1">
+<li><strong>Follow the loops.</strong> Every round-ish loop of every layer (outsides and holes) is followed up through the layers by its centre and size. The run’s centre is the mean over all its layers: a single layer’s centre wobbles with the thread, but over whole turns the wobble averages out.</li>
+<li><strong>Unroll each loop</strong> into radius against angle round that centre (360 samples).</li>
+<li><strong>Line each layer up with the one below by rotation alone:</strong> circular cross-correlation (an FFT), the peak refined with a parabola. An <em>n</em>-start thread repeats every 360°/<em>n</em>, so the search is limited to half that, and <em>n</em> is read from the strongest low harmonic of the profile.</li>
+<li><strong>Check, in millimetres at the crest, not degrees</strong> (the same angle error matters more on a big thread than a small one). All of these must hold:
+<ul>
+<li>the total turn stays within <strong>0.2 mm</strong> of a straight line in height (about half a line width; a single layer may wobble, the run may not drift);</li>
+<li>once turned, each layer matches the one below to <strong>0.08 mm rms</strong> (the outline noise is 0.02 to 0.045 mm);</li>
+<li>it turns at least <strong>1° per layer</strong> (a hex is deep enough, but never turns);</li>
+<li>the profile is at least <strong>0.2 mm</strong> deep, and the run is at least <strong>1.5 pitches</strong> tall.</li>
+</ul></li>
+<li><strong>Report what you’d model it from.</strong> Axis; major and minor diameters (the 98th and 2nd percentile radius of each layer, median over the run); pitch from the rate (lead ÷ starts); the hand from the sign; and the nearest ISO metric or unified size (pitch within 8 %, diameter within 7 % or 0.45 mm, because printed threads come out a little small).</li>
+</ol>
+<p><strong>What goes into the STEP.</strong> Not a modelled helix: CAD programs make threads properly, and you’d want to choose the standard yourself. Instead Unslice puts in what you need to make one:</p>
+<ul>
+<li>the part, named with the threads it carries (“bolt (Unslice): M8 x 1.25 RH external”);</li>
+<li>one <strong>construction body per thread</strong>, named with everything measured (“Thread 1: M8 x 1.25 RH external, major 8.00, minor 6.46, pitch 1.250, Z2.00-14.00, axis X0.00 Y0.00”), made of the major and minor circles at both ends of the threaded stretch and the axis line, coloured orange where the program reads STEP colours;</li>
+<li>the same lines in the STEP file’s own header, readable in any text editor, and in a <code>_threads.txt</code> beside the part.</li>
+</ul>
+<p>The marked file is only kept if it reads back as the same solid: same number of solids, same box, same volume to 0.1 %. (The first version demanded the volume to one part in a million, and failed on the M10 block. Volume integration over curved faces varies by about 0.03 % between two writes of the identical shape.)</p>
+<p><strong>Or a plain cylinder, ready for the thread tool.</strong> With <em>mark + plain cylinder</em>, each threaded loop is replaced by a circle on its axis before the part is planned: outside threads at the major diameter, holes at the minor (the sizes CAD thread tools pick up from a face). The threaded stretch becomes same-outline layers, so it’s one extruded slab with a true cylinder face. The STL keeps the thread as printed.</p>
 <h1 id="a-tour-of-the-app">5. A tour of the app</h1>
-<p>Unslice is a tab in Twoo STEP CAD Toolbox: drop a sliced file on it, pick what to keep, press go. The <strong>engraving</strong> drop-down is where the three modes live: keep (stepped), fill (smooth), recognise (smooth + text).</p>
+<p>Unslice is a tab in Twoo STEP CAD Toolbox: drop a sliced file on it, pick what to keep, press go. The <strong>engraving</strong> drop-down is where the three modes live: keep (stepped), fill (smooth), recognise (smooth + text). The <strong>threads</strong> drop-down (new in 0.2.8) is mark, mark + plain cylinder, or off.</p>
 <figure>
 <img src="paper/figures/app-tab-done.jpg" alt="The Unslice tab in the toolbox’s web page after a conversion: the report says which route was used, how far the solid is from the printed layers, and what was left out." />
 <figcaption aria-hidden="true"><strong>The Unslice tab</strong> in the toolbox’s web page after a conversion: the report says which route was used, how far the solid is from the printed layers, and what was left out.</figcaption>
@@ -514,6 +543,42 @@
 </tr>
 </tbody>
 </table>
+<p><strong>Threads</strong> (generated parts in Cura’s dialect, 0.2 mm layers; Unslice 0.2.8; detection runs on the outlines, before any CAD work):</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th>Part</th>
+<th>Found as</th>
+<th>Major / minor</th>
+<th>Turn per layer, steady to, leftover</th>
+<th>Plain cylinder mode</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>M8 × 1.25 bolt on a base</td>
+<td>close to M8 × 1.25, right-hand, outside; pitch 1.250</td>
+<td>8.00 / 6.46 mm</td>
+<td>57.9°, 0.13 mm, 0.007 mm</td>
+<td>8 faces, true cylinder r 4.000</td>
+</tr>
+<tr class="even">
+<td>Block with an M10 × 1.5 hole</td>
+<td>close to M10 × 1.5, right-hand, hole; pitch 1.500</td>
+<td>10.00 / 8.37 mm</td>
+<td>48.1°, 0.08 mm, 0.004 mm</td>
+<td>7 faces, true bore r 4.183</td>
+</tr>
+</tbody>
+</table>
+<p>Detection took about 0.04 s per part. Synthetic stacks in the tests: a left-hand M8 is found as left-hand, a two-start 12 mm thread as 2 starts with pitch 1.50 and lead 3.00. Nothing is found on a hex, a plain hole or the engraved arm.</p>
 <figure>
 <img src="paper/figures/fig-results.png" alt="The overhang test in numbers. recognise is the only mode that is both smooth and keeps the writing; it’s also slower than keep on this part, mostly because of the four numerals that fell back to printed layers and the top of the part, which is still built as printed." />
 <figcaption aria-hidden="true"><strong>The overhang test in numbers.</strong> recognise is the only mode that is both smooth and keeps the writing; it’s also slower than keep on this part, mostly because of the four numerals that fell back to printed layers and the top of the part, which is still built as printed.</figcaption>
@@ -525,11 +590,11 @@
 <li><strong>Your own lost model.</strong> Slice any part you still have the STL for, run Unslice on the G-code, and compare the STEP with the original in FreeCAD or Fusion (sizes, holes, volume).</li>
 <li><strong>Engraving and embossing.</strong> A part with text on a sloped or curved face: try keep, fill and recognise. Do the numbers come back? Do raised letters (the mirror case, not built yet) survive?</li>
 <li><strong>Other slicers.</strong> The real-file results above are from Cura. PrusaSlicer, OrcaSlicer and Bambu Studio files (including <code>.bgcode</code> and <code>.gcode.3mf</code>) have only been through test files written to imitate them.</li>
-<li><strong>Real steps.</strong> A stepped part (stairs, a boss on a slope): does recognise keep the steps that were designed?</li>
+<li><strong>Real steps and real threads.</strong> A stepped part (stairs, a boss on a slope): does recognise keep the steps that were designed? And a printed bolt, nut or bottle cap standing up: is the thread found, with the right size and pitch? Do the marker bodies show up in FreeCAD and Fusion (they’ve only been checked in the STEP text so far)?</li>
 <li><strong>A slow PC.</strong> On a 7th-gen i3 or similar: does it finish, and does the “still working” line tell the truth?</li>
 </ol>
 <h1 id="defensive-disclosure">9. Defensive disclosure</h1>
-<p>This section is written to be read as prior art. It describes methods implemented in Unslice (versions 0.1.0-wip to 0.2.7-wip, source published at the repository below) and variations of them. <strong>All of them are dedicated to the public.</strong> Anyone may use them, free, for any purpose. The purpose of publishing them is to make it hard for anyone to patent them and restrict their use. Where a number is given, any other value that does the same job is also disclosed. Where “G-code” is written, any layered machine instruction format is meant (text or binary G-code, zipped project files, layer images). <strong>Not legal advice.</strong></p>
+<p>This section is written to be read as prior art. It describes methods implemented in Unslice (versions 0.1.0-wip to 0.2.8-wip, source published at the repository below) and variations of them. <strong>All of them are dedicated to the public.</strong> Anyone may use them, free, for any purpose. The purpose of publishing them is to make it hard for anyone to patent them and restrict their use. Where a number is given, any other value that does the same job is also disclosed. Where “G-code” is written, any layered machine instruction format is meant (text or binary G-code, zipped project files, layer images). <strong>Not legal advice.</strong></p>
 <p><strong>D1. The designed shape, not the printed beads, from labelled outer walls.</strong> For each layer of a sliced file, the loops of moves labelled as outer wall are joined end to end (closing gaps up to a fraction of a line width), filled by the even-odd rule, and grown outward by half of each line’s width with mitred corners, giving the designed outline of that layer. The line width is read from width comments or worked out from the filament pushed per unit length using a bead model (rectangle with rounded ends, <code>w = A/h + h(1 − π/4)</code>, or any other bead model). Layer heights are taken from the slicer’s layer-change comments, each layer at the height most of its line was printed at, so ramped seams, spiral (vase) mode and per-object printing don’t merge layers. Variations: using inner walls offset by the known number of perimeters; using skin or infill extents as a fallback.</p>
 <p><strong>D2. Unlabelled files.</strong> Every extrusion is drawn as a line of its printed width onto a grid with sub-cell coverage (any antialiasing method); enclosed gaps below an area are filled as infill; islands not touched by any island within N layers above or below (2, or any other N) are treated as skirts, purge lines or wipes and removed.</p>
 <p><strong>D3. Undoing compensation from embedded settings.</strong> The slicer’s settings block in the file is read for any setting that changes printed size (hole compensation, contour compensation, overall XY size compensation, first-layer elephant-foot compensation, and the equivalents under any name), and the layer outlines are offset by the opposite amount, holes and outer boundaries separately, first layer(s) separately, so the rebuilt part has its designed size.</p>
@@ -544,7 +609,9 @@
 <p><strong>D12. Tolerances that follow the geometry.</strong> Feature cuts and the finished part are checked against the printed layers to a larger multiple of the layer height (three) than smooth skins (two), because a cut across a slope differs from a mid-layer sample by up to one layer in height, which appears as a large sideways distance on nearly level edges.</p>
 <p><strong>D13. A tidy-up that can’t break the result.</strong> After all joins, merging faces that share a surface is attempted; if the result is not a valid solid in memory, less tidied versions (the fixed shape without merging, then the raw shape) are written instead, the first valid one kept.</p>
 <p><strong>D14. Running on slow computers.</strong> All CAD-kernel work in a child process watched by the parent; a stall limit; a progress line at intervals with the estimate timed from the start of the current step and withheld until a minimum share of it is done; a memory budget from free memory that coarsens the work before it starts.</p>
-<p><strong>D15. Other layered sources.</strong> D7 to D13 apply to any stack of planar outlines with known heights: resin (SLA, DLP, LCD) layer images, powder-bed slices, laser-cut sheet stacks, CT or microscope slices, contour maps.</p>
+<p><strong>D15. Other layered sources.</strong> D7 to D13 and D16 apply to any stack of planar outlines with known heights: resin (SLA, DLP, LCD) layer images, powder-bed slices, laser-cut sheet stacks, CT or microscope slices, contour maps.</p>
+<p><strong>D16. Finding screw threads by their steady turn.</strong> In a stack of layer outlines, a loop (an outer boundary or a hole) followed through neighbouring layers is a helical thread when each layer’s loop is the loop below rotated about a common axis by a constant angle per unit height. Method: the common axis from the mean of the loops’ centres over the run (or a circle fit, or any centre estimate over whole turns); each loop as radius against angle about it; the rotation between neighbouring layers from circular cross-correlation (or any shape registration restricted to rotation), with the search limited to 360°/(2<em>n</em>) for an <em>n</em>-start thread, <em>n</em> read from the profile’s strongest low harmonic; acceptance when the cumulative rotation stays within a distance of a straight line in height, measured at the crest radius (0.2 mm, or any fraction of the line width), the rotated loops match to within a residual (0.08 mm rms, or any multiple of the outline noise), the rotation exceeds a minimum per layer, the profile depth and run height exceed minimums; pitch from the rotation rate and the number of starts, hand from its sign, major and minor diameters from high and low percentiles of radius over the run, and the nearest entry in a table of standard threads. Variations: tapered (pipe) threads with the radius allowed to change linearly with height; threads printed lying down found from a periodic profile along a straight edge within single layers; knurls found as two opposite helices; the same test on any layered source (D15).</p>
+<p><strong>D17. Handing a thread to CAD instead of rebuilding it.</strong> A detected thread is written into the rebuilt CAD file as named construction geometry rather than as a modelled helix: circles at the major and minor diameters at both ends of the threaded stretch and the axis line, as a separate named body whose name carries the size, hand, pitch, diameters, height range and axis; the part named with the threads it carries; the same text in the file header and in a text file beside it. Optionally the threaded stretch is replaced by a plain cylinder (major diameter for an outside thread, minor for a hole) so a CAD program’s thread feature can be applied to it directly. Variations: cosmetic-thread or product manufacturing information (PMI) annotations in formats that support them (STEP AP242 and others); hole-feature metadata; a modelled helical sweep for users who want the geometry; any other way of carrying the measured thread parameters with the solid.</p>
 <h1 id="limits-and-what-hasnt-been-tested">10. Limits, and what hasn’t been tested</h1>
 <ul>
 <li><strong>One real file</strong> has been through step recognition: a Cura overhang test. Every other result is from made-up test files written in each slicer’s dialect.</li>
@@ -554,12 +621,14 @@
 <li>Raised text (embossing) is described (D10) but not built.</li>
 <li>The 0.3 mm cut-off comes from one part.</li>
 <li>Not run: a real 7th-gen i3, real PrusaSlicer, OrcaSlicer or Bambu Studio files, Windows or Mac.</li>
+<li><strong>Threads</strong> have only been found on generated files, never on a real print. Threads printed lying down aren’t looked for. Tapered threads and pitches close to two layer heights (where the turn per layer nears half a turn per start) would fail. The marker bodies haven’t been opened in FreeCAD or Fusion yet.</li>
 </ul>
 <h1 id="credits-and-how-this-was-made">11. Credits and how this was made</h1>
 <ul>
 <li><strong>Built on:</strong> Twoo STEP CAD Toolbox (my own), OpenCASCADE through OCP (LGPL-2.1 with exception) [10], Shapely (BSD) [11], NumPy, SciPy, OpenCV and trimesh.</li>
 <li><strong>Written with help from Claude</strong> (Anthropic’s AI assistant), which wrote much of the code, ran the measurements and drafted this paper. The test print, the screenshots, the “that’s still stepped” and the decisions are mine. Every number above came from code that was run, and the made-up ones say so.</li>
 <li><strong>Not affiliated</strong> with UltiMaker, Prusa Research, Bambu Lab, the OrcaSlicer project or anyone else named here.</li>
+<li><strong>Wei Bin</strong>, for asking on DEV, two days after this was first published, exactly the questions I hadn’t considered: how a thread flank differs from engraving, and how much angular drift still counts as a thread. Section 4.11 and disclosures D16 and D17 are the answer.</li>
 <li>Everyone who sends a test result, a correction or prior art I missed will be credited in the next version.</li>
 </ul>
 <h1 id="references">References</h1>
@@ -577,7 +646,7 @@
 <li>S. Gillies et al., Shapely. <a href="https://github.com/shapely/shapely" class="uri">https://github.com/shapely/shapely</a></li>
 </ol>
 <hr />
-<p><strong>How to cite:</strong> Armstrong, M. (2026). <em>Reading Between the Layers: getting a smooth, editable CAD solid back out of 3D-printer G-code. A hobbyist’s field guide and a defensive publication.</em> Version 1.0, 1 December 2026. <a href="https://github.com/The-Dorkknight/reading-between-the-layers" class="uri">https://github.com/The-Dorkknight/reading-between-the-layers</a></p>
+<p><strong>How to cite:</strong> Armstrong, M. (2026). <em>Reading Between the Layers: getting a smooth, editable CAD solid back out of 3D-printer G-code. A hobbyist’s field guide and a defensive publication.</em> Version 1.1, 3 December 2026 (first published 1 December 2026). <a href="https://github.com/The-Dorkknight/reading-between-the-layers" class="uri">https://github.com/The-Dorkknight/reading-between-the-layers</a></p>
 <p><strong>Software:</strong> Unslice, <a href="https://github.com/The-Dorkknight/unslice" class="uri">https://github.com/The-Dorkknight/unslice</a> (PolyForm Noncommercial 1.0.0; source-available).</p>
 <p><strong>Licence:</strong> this paper’s text and figures are <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. The methods in section 9 are dedicated to the public.</p>
 </body>
